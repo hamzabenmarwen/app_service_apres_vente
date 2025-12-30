@@ -1,0 +1,89 @@
+﻿using Ocelot.DependencyInjection;
+using Ocelot.Middleware;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Configuration.AddJsonFile("ocelot.json", optional: false, reloadOnChange: true);
+
+var jwtKey = "VotreCleSecreteTresLongueEtSecurisee123456789ABCDEFGH";
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer("Bearer", options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            ValidateIssuer = true,
+            ValidIssuer = "SAV-Auth-API",
+            ValidateAudience = true,
+            ValidAudience = "SAV-Client-App",
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.Zero
+        };
+    });
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAll", policy =>
+    {
+        policy.AllowAnyOrigin()
+              .AllowAnyMethod()
+              .AllowAnyHeader();
+    });
+});
+
+builder.Services.AddOcelot();
+
+var app = builder.Build();
+
+app.UseCors("AllowAll");
+app.UseAuthentication();
+app.UseAuthorization();
+
+// Health check endpoint
+app.MapGet("/gateway-health", async context =>
+{
+    context.Response.ContentType = "application/json";
+    await context.Response.WriteAsJsonAsync(new
+    {
+        status = "healthy",
+        message = "API Gateway SAV - En ligne",
+        version = "1.0",
+        timestamp = DateTime.UtcNow,
+        availableRoutes = new[]
+        {
+            "/auth/* → Auth.API",
+            "/clients/* → Client.API",
+            "/reclamations/* → Client.API",
+            "/articles/* → Article.API",
+            "/client-articles/* → Article.API",
+            "/interventions/* → Intervention.API"
+        }
+    });
+});
+
+// Debug endpoint to test microservice connectivity
+app.MapGet("/gateway-test-services", async context =>
+{
+    var logger = app.Services.GetRequiredService<ILogger<Program>>();
+    context.Response.ContentType = "application/json";
+    
+    var services = new Dictionary<string, object>
+    {
+        { "Auth.API", new { url = "http://localhost:5001", status = "check manually" } },
+        { "Client.API", new { url = "http://localhost:5002", status = "check manually" } },
+        { "Article.API", new { url = "http://localhost:5003", status = "check manually" } },
+        { "Intervention.API", new { url = "http://localhost:5004", status = "check manually" } }
+    };
+    
+    await context.Response.WriteAsJsonAsync(new { services });
+});
+
+// Use Ocelot for routing
+await app.UseOcelot();
+
+app.Run();

@@ -1,0 +1,15 @@
+﻿{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning",
+      "Ocelot": "Debug"
+    }
+  },
+  "AllowedHosts": "*",
+  "Jwt": {
+    "Key": "VotreCleSecreteTresLongueEtSecurisee123456789ABCDEFGH",
+    "Issuer": "SAV-Auth-API",
+    "Audience": "SAV-Client-App"
+  }
+}
