@@ -1,0 +1,24 @@
+# Visual Studio / .NET
+.vs/
+**/bin/
+**/obj/
+**/*.user
+**/*.suo
+**/*.userosscache
+**/*.sln.docstates
+TestResults/
+*.log
+
+# Node / Vite / Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+.env
+.env.*
+!.env.example
+
+# OS / Misc
+.DS_Store
+Thumbs.db
+Nouveau dossier/

@@ -1,0 +1,97 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-YourStrong!Passw0rd}
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -C -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  auth-api:
+    build: ./SAV.Microservices/Auth.API
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=SAV_Auth;User Id=sa;Password=${MSSQL_SA_PASSWORD:-YourStrong!Passw0rd};TrustServerCertificate=True;MultipleActiveResultSets=true"
+      Jwt__Key: ${JWT_KEY:-VotreCleSecreteTresLongueEtSecurisee123456789ABCDEFGH}
+      Jwt__Issuer: SAV-Auth-API
+      Jwt__Audience: SAV-Client-App
+    ports:
+      - "5001:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  client-api:
+    build: ./SAV.Microservices/Client.API
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=SAV_Client;User Id=sa;Password=${MSSQL_SA_PASSWORD:-YourStrong!Passw0rd};TrustServerCertificate=True;MultipleActiveResultSets=true"
+      Jwt__Key: ${JWT_KEY:-VotreCleSecreteTresLongueEtSecurisee123456789ABCDEFGH}
+      Jwt__Issuer: SAV-Auth-API
+      Jwt__Audience: SAV-Client-App
+    ports:
+      - "5002:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  article-api:
+    build: ./SAV.Microservices/Article.API
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=SAV_Article;User Id=sa;Password=${MSSQL_SA_PASSWORD:-YourStrong!Passw0rd};TrustServerCertificate=True;MultipleActiveResultSets=true"
+      Jwt__Key: ${JWT_KEY:-VotreCleSecreteTresLongueEtSecurisee123456789ABCDEFGH}
+      Jwt__Issuer: SAV-Auth-API
+      Jwt__Audience: SAV-Client-App
+    ports:
+      - "5003:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  intervention-api:
+    build: ./SAV.Microservices/Intervention.API
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=SAV_Intervention;User Id=sa;Password=${MSSQL_SA_PASSWORD:-YourStrong!Passw0rd};TrustServerCertificate=True;MultipleActiveResultSets=true"
+      Jwt__Key: ${JWT_KEY:-VotreCleSecreteTresLongueEtSecurisee123456789ABCDEFGH}
+      Jwt__Issuer: SAV-Auth-API
+      Jwt__Audience: SAV-Client-App
+    ports:
+      - "5004:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  gateway:
+    build: ./SAV.Microservices/SAV.Gateway.Api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Docker
+      Jwt__Key: ${JWT_KEY:-VotreCleSecreteTresLongueEtSecurisee123456789ABCDEFGH}
+    ports:
+      - "5050:8080"
+    depends_on:
+      - auth-api
+      - client-api
+      - article-api
+      - intervention-api
+
+  frontend:
+    build:
+      context: ./sav-frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:5050
+    ports:
+      - "3000:80"
+    depends_on:
+      - gateway
+
+volumes:
+  sqlserver_data:
